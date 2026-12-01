@@ -2,6 +2,7 @@
 .gradle/
 build/
 out/
+bin/
 
 # Necesse Dev / Steam
 steam_appid.txt
