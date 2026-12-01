@@ -1,5 +1,6 @@
 package graveyardrecovery;
 
+import graveyardrecovery.packets.PacketClearGraveDeathMarker;
 import necesse.engine.gameLoop.tickManager.TickManager;
 import necesse.engine.localization.message.GameMessage;
 import necesse.engine.localization.message.StaticMessage;
@@ -31,6 +32,7 @@ import necesse.inventory.InventoryItem;
 import necesse.inventory.PlayerInventory;
 import necesse.inventory.PlayerInventoryManager;
 import necesse.inventory.PlayerInventorySlot;
+import necesse.level.gameTile.GameTile;
 import necesse.level.maps.Level;
 import necesse.level.maps.light.GameLight;
 
@@ -68,6 +70,9 @@ public class GraveMob extends Mob {
     private String deathTimeText = "";
     private String gravestoneStyle = DEFAULT_STYLE;
     private int syncedItemCount = 0;
+    private int deathMarkerX = 0;
+    private int deathMarkerY = 0;
+    private boolean hasDeathMarkerPos = false;
 
     private Inventory graveInventory = new Inventory(10);
     private final ArrayList<SlotMeta> slotMetas = new ArrayList<>();
@@ -132,6 +137,12 @@ public class GraveMob extends Mob {
         }
         this.syncedItemCount = countNonEmptyItems();
         this.configured = true;
+    }
+
+    public void setDeathMarkerPos(int x, int y) {
+        this.deathMarkerX = x;
+        this.deathMarkerY = y;
+        this.hasDeathMarkerPos = true;
     }
 
     public long getOwnerAuth() {
@@ -366,9 +377,25 @@ public class GraveMob extends Mob {
             return;
         }
         if (isServer()) {
+            clearOwnerDeathMarker();
             playCollectSoundAbility.runAndSend();
         }
         remove();
+    }
+
+    private void clearOwnerDeathMarker() {
+        Level level = getLevel();
+        if (level == null || level.getServer() == null || ownerAuth == -1L) {
+            return;
+        }
+        ServerClient ownerClient = level.getServer().getClientByAuth(ownerAuth);
+        if (ownerClient == null) {
+            return;
+        }
+        int markerX = hasDeathMarkerPos ? deathMarkerX : getX();
+        int markerY = hasDeathMarkerPos ? deathMarkerY : getY();
+        ownerClient.removeDeathLocation(level.getIdentifier(), markerX, markerY);
+        ownerClient.sendPacket(new PacketClearGraveDeathMarker(level.getIdentifier(), markerX, markerY, false));
     }
 
     // --- Indestructibility & Non-interference ---
@@ -428,7 +455,19 @@ public class GraveMob extends Mob {
         super.clientTick();
         Level level = getLevel();
         if (level != null && level.lightManager != null) {
-            level.lightManager.refreshParticleLightFloat(x, y, 200f, 0.55f, 95);
+            GameTile tile = level.getTile(getTileX(), getTileY());
+            if (tile != null && tile.isLiquid) {
+                String tileID = tile.getStringID();
+                if (tileID != null && tileID.toLowerCase().contains("lava")) {
+                    // Warm ember glow when floating in lava
+                    level.lightManager.refreshParticleLightFloat(x, y, 25f, 0.75f, 105);
+                } else {
+                    // Soft aqua ghostly glow when floating in water
+                    level.lightManager.refreshParticleLightFloat(x, y, 195f, 0.65f, 100);
+                }
+            } else {
+                level.lightManager.refreshParticleLightFloat(x, y, 200f, 0.55f, 95);
+            }
         }
     }
 
@@ -463,6 +502,9 @@ public class GraveMob extends Mob {
         }
 
         GameLight light = level.getLightLevel(getTileX(), getTileY());
+        GameTile tile = level.getTile(getTileX(), getTileY());
+        boolean onLiquid = tile != null && tile.isLiquid;
+
         int drawX = camera.getDrawX(x) - 16;
         int drawY = camera.getDrawY(y) - 22;
 
@@ -471,7 +513,30 @@ public class GraveMob extends Mob {
         int texHeight = texture.getHeight();
         int bodyHeight = Math.max(32, texHeight - 32);
 
-        // Ground shadow/base (bottom 32px row)
+        if (onLiquid) {
+            // Option 1: Floating gravestone on water/lava (no dry dirt mound, gentle bobbing + slight submersion)
+            int liquidBob = tile.getLiquidBobbing(level, getTileX(), getTileY());
+            long localTime = level.getWorldEntity() != null ? level.getWorldEntity().getLocalTime() : System.currentTimeMillis();
+            int floatSway = (int) Math.round(Math.sin(localTime * 0.003 + getUniqueID()) * 1.5);
+            int sinkPixels = 6;
+            int visibleBodyHeight = Math.max(16, bodyHeight - sinkPixels);
+            int bodyDrawY = drawY - (bodyHeight - 32) + sinkPixels + liquidBob + floatSway;
+
+            DrawOptions floatingOptions = texture.initDraw()
+                    .section(rotation * 32, (rotation + 1) * 32, 0, visibleBodyHeight)
+                    .light(light)
+                    .pos(drawX, bodyDrawY);
+
+            list.add(new MobDrawable() {
+                @Override
+                public void draw(TickManager tm) {
+                    floatingOptions.draw();
+                }
+            });
+            return;
+        }
+
+        // Ground shadow/base (bottom 32px row) on solid land
         if (texHeight >= 64) {
             DrawOptions groundOptions = texture.initDraw()
                     .sprite(rotation, (texHeight / 32) - 1, 32)
@@ -549,6 +614,9 @@ public class GraveMob extends Mob {
         }
         save.addSafeString("deathTimeText", deathTimeText != null ? deathTimeText : "");
         save.addSafeString("gravestoneStyle", gravestoneStyle != null ? gravestoneStyle : DEFAULT_STYLE);
+        save.addBoolean("hasDeathMarkerPos", hasDeathMarkerPos);
+        save.addInt("deathMarkerX", deathMarkerX);
+        save.addInt("deathMarkerY", deathMarkerY);
 
         SaveData itemsSave = new SaveData("GRAVE_ITEMS");
         for (int i = 0; i < graveInventory.getSize(); i++) {
@@ -575,6 +643,9 @@ public class GraveMob extends Mob {
         GameMessage loadedMsg = GameMessage.loadSave(save, "deathMessage", false);
         String loadedTime = save.getSafeString("deathTimeText", "", false);
         String loadedStyle = save.getSafeString("gravestoneStyle", DEFAULT_STYLE, false);
+        this.hasDeathMarkerPos = save.getBoolean("hasDeathMarkerPos", false, false);
+        this.deathMarkerX = save.getInt("deathMarkerX", getX(), false);
+        this.deathMarkerY = save.getInt("deathMarkerY", getY(), false);
 
         List<GraveItemEntry> loadedItems = new ArrayList<>();
         LoadData itemsSave = save.getFirstLoadDataByName("GRAVE_ITEMS");

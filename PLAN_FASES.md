@@ -29,15 +29,15 @@ Checklist vivo de desarrollo por fases. Al completar cada fase se compila, se pr
   - [x] Si no hay espacio suficiente: abrir la interfaz de inventario de la tumba (estilo cofre) y eliminar la tumba automáticamente al quedar vacía.
 - [x] Implementar tooltip al pasar el cursor: dueño + causa de muerte nativa + hora de muerte del juego.
 - [x] Protección anti-duplicación (ejecución atómica en servidor) + ajuste visual de la base del sprite de la tumba (`rotation = 0`).
-- [ ] **Prueba in-game:** Probar recuperación con inventario vacío, inventario lleno y llevando equipo temporal puesto.
+- [x] **Prueba in-game:** Probar recuperación con inventario vacío, inventario lleno y llevando equipo temporal puesto.
 
 ---
 
 ## Fase 4 — Marcador nativo `X` del mapa + Incursiones + Flotación (Opción 1)
-- [ ] Integrar `PacketRemoveDeathLocation` para eliminar la **`X` nativa** del mapa/minimapa al vaciar la tumba.
-- [ ] Manejar múltiples muertes seguidas sin borrar marcadores de otras tumbas activas.
-- [ ] Limpiar la **`X` nativa** si la tumba estaba en una incursión que se cerró.
-- [ ] Implementar **Opción 1** para agua y lava (tumba flotando con balanceo suave y efecto nativo de líquido).
+- [x] Integrar borrado automático de la **`X` nativa** del mapa/minimapa al vaciar la tumba (`PacketClearGraveDeathMarker` + `ServerClient.removeDeathLocation`).
+- [x] Manejar múltiples muertes seguidas sin borrar marcadores de otras tumbas activas.
+- [x] Limpiar la **`X` nativa** si la tumba estaba en una incursión que se cerró (`IncursionDeleteLevelPatch`).
+- [x] Implementar **Opción 1** para agua y lava (tumba flotando con balanceo suave, ligera inmersión sin base de tierra y brillo adaptado a agua/lava).
 - [ ] **Prueba in-game:** Verificar desaparición de `X`, muertes múltiples, muerte en agua/lava y cierre de incursión.
 
 ---

@@ -3,9 +3,11 @@ package graveyardrecovery;
 import graveyardrecovery.container.GraveContainer;
 import graveyardrecovery.container.GraveContainerForm;
 import graveyardrecovery.container.GraveInventorySyncEvent;
+import graveyardrecovery.packets.PacketClearGraveDeathMarker;
 import necesse.engine.modLoader.annotations.ModEntry;
 import necesse.engine.registries.ContainerRegistry;
 import necesse.engine.registries.MobRegistry;
+import necesse.engine.registries.PacketRegistry;
 import necesse.gfx.gameTexture.GameTexture;
 import necesse.inventory.container.events.ContainerEventRegistry;
 
@@ -35,6 +37,7 @@ public class GraveyardRecoveryMod {
                 (client, uniqueSeed, mob, content, serverObject) -> new GraveContainer(client, uniqueSeed, (GraveMob) mob, content)
         );
         ContainerEventRegistry.registerUpdate(GraveInventorySyncEvent.class);
+        PacketRegistry.registerPacket(PacketClearGraveDeathMarker.class);
     }
 
     public void initResources() {

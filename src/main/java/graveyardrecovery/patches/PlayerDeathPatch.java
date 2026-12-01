@@ -90,6 +90,7 @@ public class PlayerDeathPatch {
                     session.gravestoneStyle,
                     entries
             );
+            grave.setDeathMarkerPos(player.getX(), player.getY());
             grave.setPos(player.x, player.y, true);
             level.entityManager.mobs.add(grave);
 
