@@ -161,9 +161,12 @@ def getOS() {
 def getDefaultGamePath() {
     def homeDir = System.getProperty('user.home')
 
-    return switch (getOS()) {
-        case OS.WINDOWS -> "C:/Program Files (x86)/Steam/steamapps/common/Necesse"
-        case OS.MAC -> homeDir + "/Library/Application Support/Steam/steamapps/common/Necesse"
-        case OS.LINUX, OS.UNKNOWN -> homeDir + "/.local/share/Steam/steamapps/common/Necesse"
+    switch (getOS()) {
+        case OS.WINDOWS:
+            return "C:/Program Files (x86)/Steam/steamapps/common/Necesse"
+        case OS.MAC:
+            return homeDir + "/Library/Application Support/Steam/steamapps/common/Necesse"
+        default:
+            return homeDir + "/.local/share/Steam/steamapps/common/Necesse"
     }
 }
