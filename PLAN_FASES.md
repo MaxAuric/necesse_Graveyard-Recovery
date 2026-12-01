@@ -9,16 +9,16 @@ Checklist vivo de desarrollo por fases. Al completar cada fase se compila, se pr
 - [x] Configurar metadatos del mod (`maxauric.graveyardrecovery`, `Graveyard Recovery`, autor `MaxAuric`, `clientside = false`).
 - [x] Crear clase principal `@ModEntry` (`GraveyardRecoveryMod`) con log de arranque.
 - [x] Verificar compilación exitosa con `.\gradlew.bat buildModJar`.
-- [ ] **Prueba in-game:** Abrir Necesse con Steam abierto y confirmar que **Graveyard Recovery** aparece activo en el menú **Mods** sin errores.
+- [x] **Prueba in-game:** Abrir Necesse con Steam abierto y confirmar que **Graveyard Recovery** aparece activo en el menú **Mods** sin errores.
 
 ---
 
 ## Fase 2 — Entidad Tumba + Captura de muerte (5 penalizaciones) + Brillo y Persistencia
-- [ ] Inspeccionar `PlayerMob`, `GameDeathPenalty` y `GravestoneObject` en `Necesse.jar` (`1.4.0`).
-- [ ] Crear la entidad de tumba indestructible (inmune a pico, estalactitas, jefes y explosiones) con sprite nativo y luz tenue en la oscuridad.
-- [ ] Interceptar el evento de muerte respetando exactamente las 5 opciones de `GameDeathPenalty` (`NONE`, `DROP_MATS`, `DROP_MAIN_INVENTORY`, `DROP_FULL_INVENTORY`, `HARDCORE`).
-- [ ] Guardar ítems junto con sus ranuras originales, dueño, causa de muerte nativa (`GameMessage`) y hora de muerte del juego.
-- [ ] Implementar persistencia (`addSaveData` / `applyLoadData`) para sobrevivir reinicios del mundo/servidor.
+- [x] Inspeccionar `PlayerMob`, `GameDeathPenalty` y `GravestoneObject` en `Necesse.jar` (`1.4.0`).
+- [x] Crear la entidad de tumba indestructible (inmune a pico, estalactitas, jefes y explosiones) con sprite nativo y luz tenue en la oscuridad.
+- [x] Interceptar el evento de muerte respetando exactamente las 5 opciones de `GameDeathPenalty` (`NONE`, `DROP_MATS`, `DROP_MAIN_INVENTORY`, `DROP_FULL_INVENTORY`, `HARDCORE`).
+- [x] Guardar ítems junto con sus ranuras originales, dueño, causa de muerte nativa (`GameMessage`) y hora de muerte del juego.
+- [x] Implementar persistencia (`addSaveData` / `applyLoadData`) para sobrevivir reinicios del mundo/servidor.
 - [ ] **Prueba in-game:** Usar `/deathpenalty` y `/die`; verificar spawn de tumba, brillo nocturno, indestructibilidad y persistencia tras guardar y salir.
 
 ---
