@@ -2,7 +2,6 @@ package graveyardrecovery.patches;
 
 import graveyardrecovery.packets.PacketClearGraveDeathMarker;
 import necesse.engine.modLoader.annotations.ModMethodPatch;
-import necesse.engine.network.server.Server;
 import necesse.engine.network.server.ServerClient;
 import necesse.engine.util.LevelIdentifier;
 import necesse.engine.util.WorldDeathLocation;
@@ -26,11 +25,14 @@ public class IncursionDeleteLevelPatch {
             @Advice.FieldValue("world") World world,
             @Advice.Argument(0) LevelIdentifier deletedLevelId
     ) {
+        onLevelDeleted(world, deletedLevelId);
+    }
+
+    public static void onLevelDeleted(World world, LevelIdentifier deletedLevelId) {
         if (world == null || world.server == null || deletedLevelId == null) {
             return;
         }
-        Server server = world.server;
-        server.streamClients().forEach(client -> clearMarkersForLevel(client, deletedLevelId));
+        world.server.streamClients().forEach(client -> clearMarkersForLevel(client, deletedLevelId));
     }
 
     public static void clearMarkersForLevel(ServerClient client, LevelIdentifier deletedLevelId) {
