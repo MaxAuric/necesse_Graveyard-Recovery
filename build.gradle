@@ -5,9 +5,9 @@ plugins {
 // Mod metadata
 project.ext.modID = "maxauric.graveyardrecovery"
 project.ext.modName = "Graveyard Recovery"
-project.ext.modVersion = "0.1"
+project.ext.modVersion = "1.0"
 project.ext.gameVersion = "1.4.0"
-project.ext.modDescription = "Valheim-style gravestone recovery system for Necesse."
+project.ext.modDescription = "Valheim-style gravestone recovery system for Necesse. Auto-loot, auto-equip, native customizable gravestones, helmet display, and multiplayer permissions."
 project.ext.author = "MaxAuric"
 
 /**
