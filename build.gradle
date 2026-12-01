@@ -116,6 +116,18 @@ tasks.register('runDevClient', JavaExec) {
     args "-dev 1", "-mod \"${buildLocation}\""
 }
 
+tasks.register('runDevClient2', JavaExec) {
+    group "necesse"
+    description "Run second dev client (Auth 2) for local multiplayer testing"
+    dependsOn "buildModJar", "createAppID"
+
+    classpath = files(gameDirectory + "/Necesse.jar")
+
+    getMainClass().set("StartSteamClient")
+    jvmArgs "-Xms512m", "-Xmx2G", "-XX:+UnlockExperimentalVMOptions", "-XX:+UseG1GC", "-XX:G1NewSizePercent=20", "-XX:G1ReservePercent=20", "-XX:MaxGCPauseMillis=50", "-XX:G1HeapRegionSize=32M"
+    args "-dev 2", "-mod \"${buildLocation}\""
+}
+
 tasks.register('runServer', JavaExec) {
     group "necesse"
     description "Run server with current mod"
