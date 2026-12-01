@@ -12,7 +12,7 @@
 **Graveyard Recovery** implementa un sistema de recuperación de objetos tras morir inspirado en **Valheim**, diseñado específicamente para **Necesse 1.4.0**, reutilizando recursos nativos del juego y evitando los errores comunes que sufren otras alternativas en la Workshop.
 
 ### Pilares del diseño
-- **Estética 100% nativa:** Reutiliza el sprite de las tumbas/lápidas nativas de Necesse (sin sprites externos).
+- **Estética 100% nativa y personalizable:** Reutiliza los distintos diseños de tumbas/lápidas nativos de Necesse (sin sprites externos). Cada jugador podrá elegir su diseño preferido desde el menú de configuración del mod.
 - **Recuperación ágil estilo Valheim (Click derecho):**
   - Si el jugador tiene **espacio libre suficiente**, al hacer **click derecho** sobre la tumba todos los objetos se transfieren automáticamente al inventario (sin abrir ventana) y el equipo (armadura, armas/hotbar, accesorios) se **auto-equipa** en sus ranuras correspondientes. La tumba desaparece al vaciarse.
   - Si **no hay espacio suficiente**, el click derecho **abre el inventario de la tumba** para recoger manualmente los ítems. Cuando queda vacía, la tumba desaparece sola.
@@ -25,15 +25,20 @@
   - **Hora de la muerte:** basada en la hora interna del mundo de Necesse.
 - **Robustez ante el entorno (indestructible mientras tenga ítems):**
   - Funciona como un cofre protegido: **es completamente indestructible** (a pico, golpes, estalactitas, ataques de jefes, explosiones y trampas) **hasta que quede vacía**. En cuanto se vacía, desaparece automáticamente sin soltar un objeto decorativo.
-- **Multijugador configurable:**
-  - Los permisos de acceso a las tumbas (solo el dueño vs. cualquier jugador) serán una **opción configurable** del mod/servidor.
+- **Menú de configuración del jugador (Personalización y Multijugador):**
+  - En el mismo menú/ajustes del mod, el jugador podrá configurar tanto **el diseño visual de su tumba** (entre las lápidas nativas del juego) como **los permisos en multijugador** (si permite o no que otros jugadores recojan las cosas de su tumba).
 
 ### Decisiones cerradas
 - **Destructibilidad:** Indestructible mientras contenga objetos; desaparece automáticamente al vaciarse.
 - **Tooltip:** Nombre del dueño + causa de muerte nativa + hora de muerte del juego.
-- **Permisos multijugador:** Configurable (dueño exclusivo o acceso libre).
+- **Personalización y Multijugador:** Menú de ajustes con selector de diseño nativo de tumba + permisos multijugador (dueño exclusivo o acceso libre).
 - **Mapa/Minimapa:** Reciclar la `X` de muerte nativa de Necesse y borrarla cuando se recupere la tumba o se cierre la incursión.
 - **Incursiones:** Si se cierra la incursión sin recuperar la tumba, los objetos se pierden y la `X` desaparece (fomenta el cuidado del jugador).
+- **Agua y lava (plan principal):** Implementar **Opción 1** (tumba flotando sobre el líquido simulando flotación con sprites/efectos nativos del juego).
+
+### Ideas en papel / Por confirmar (NO programar hasta que se indique)
+- **[Por confirmar — Fase final, solo si mueres en mar] Opción 3 (Tumba sobre bote):** Dibujar la tumba sobre el sprite de un bote nativo (sprite sobre sprite, estilo funeral vikingo), disponible únicamente al morir en mar/océano. Se dejaría para el final del desarrollo.
+- **[Por confirmar — Solo respaldo] Opción 4 (Borde sólido más cercano):** Colocar la tumba en la orilla/borde sólido más cercano del lago de agua o lava. Solo se programaría si la **Opción 1** no se puede implementar bien.
 
 ---
 
@@ -91,8 +96,9 @@
 ### Otros casos borde críticos
 - **Tile ocupado al morir (cofres, mesas, trampas, paredes):**
   - Nunca sobrescribir ni destruir un bloque/cofre del jugador al morir encima de él. Con una **Entidad** en la coordenada exacta `(x, y)` del jugador, este problema desaparece por completo.
-- **Muerte en agua, lava o vacío:**
-  - Si el jugador muere en bote sobre agua/lava, la tumba debe quedar accesible (ya sea flotando/interactuable desde un bote o buscando el borde sólido más cercano si es lava).
+- **Muerte en agua o lava:**
+  - *Plan principal (Opción 1):* La tumba queda flotando en el líquido en la posición exacta de la muerte, usando efectos nativos del juego (ligero balanceo + efecto/ondas de líquido) para simular flotación y permitir recuperarla al acercarse.
+  - *En papel / Por confirmar (sin implementar todavía):* **Opción 3** (tumba sobre bote, solo al morir en mar, para el final del desarrollo) y **Opción 4** (borde sólido más cercano, solo como respaldo si la Opción 1 no queda bien).
 - **Auto-equipamiento cuando el jugador lleva equipo temporal:**
   - Si el jugador se equipó armadura o armas de respaldo para ir a buscar su tumba, **nunca sobrescribir ni borrar** el equipo actual. Regla segura: solo auto-equipar en ranuras vacías; el resto va al inventario libre (y si no cabe, abre la interfaz de la tumba).
 - **Múltiples muertes seguidas:**
@@ -114,8 +120,9 @@
 
 Para mantener el mod ligero, compatible con Necesse `1.4.0` y sin assets externos:
 
-- **Sprite / Textura de tumba nativa:**
-  - Reutilizar la textura de lápida/tumba ya incluida en `Necesse.jar` (`gravestone` / lápidas de cementerio).
+- **Sprites / Texturas de tumbas nativas (customizables):**
+  - Reutilizar los distintos diseños de lápidas/tumbas ya incluidos en `Necesse.jar` (`gravestone` / lápidas de cementerio) para que el jugador pueda elegir su diseño favorito desde los ajustes.
+  - *(Por confirmar para fase final en mar: sprite nativo de bote para Opción 3).*
 - **Sistema de iluminación nativa:**
   - Motor de luces del nivel (`level.lightManager` / `GameLight`) para dar el brillo suave en la oscuridad sin crear shaders propios.
 - **Sistema de inventario e interfaz nativa:**
