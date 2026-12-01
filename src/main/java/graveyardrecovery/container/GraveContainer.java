@@ -45,7 +45,7 @@ public class GraveContainer extends MobContainer {
         this.GRAVE_END = end;
 
         if (GRAVE_START != -1 && GRAVE_END != -1) {
-            addQuickTransferOption(GRAVE_START, GRAVE_END, CLIENT_INVENTORY_START, CLIENT_INVENTORY_END);
+            addInventoryQuickTransfer(GRAVE_START, GRAVE_END);
         }
 
         this.lootAllButton = registerAction(new EmptyCustomAction() {

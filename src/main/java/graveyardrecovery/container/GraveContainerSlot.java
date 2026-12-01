@@ -5,7 +5,8 @@ import necesse.inventory.InventoryItem;
 import necesse.inventory.container.slots.ContainerSlot;
 
 /**
- * Container slot for a grave: allows taking items out, but forbids placing new items in.
+ * Container slot for a grave: behaves like a standard chest slot so players can
+ * freely swap, move, and temporarily place items while managing a full inventory.
  */
 public class GraveContainerSlot extends ContainerSlot {
 
@@ -15,7 +16,6 @@ public class GraveContainerSlot extends ContainerSlot {
 
     @Override
     public String getItemInvalidError(InventoryItem item) {
-        // Allow clearing/taking items (item == null), block inserting items into the grave
-        return item == null ? null : "";
+        return null;
     }
 }
