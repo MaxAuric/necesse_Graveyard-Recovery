@@ -283,7 +283,7 @@ public class GraveMob extends Mob {
         }
 
         for (InventoryItem toAdd : fallbackItems) {
-            simMain.addItem(getLevel(), player, toAdd, "graverecovery");
+            simMain.addItem(getLevel(), player, toAdd, "graverecovery", null);
             if (toAdd.getAmount() > 0) {
                 return false;
             }
