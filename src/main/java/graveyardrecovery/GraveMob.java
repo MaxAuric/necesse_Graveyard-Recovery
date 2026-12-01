@@ -26,6 +26,7 @@ import necesse.gfx.GameResources;
 import necesse.gfx.camera.GameCamera;
 import necesse.gfx.drawOptions.DrawOptions;
 import necesse.gfx.drawables.OrderableDrawables;
+import necesse.gfx.gameTexture.GameSprite;
 import necesse.gfx.gameTexture.GameTexture;
 import necesse.gfx.gameTooltips.ListGameTooltips;
 import necesse.inventory.Inventory;
@@ -52,6 +53,7 @@ public class GraveMob extends Mob {
 
     public static final String MOB_STRING_ID = "graveyardrecovery_grave";
     public static final String DEFAULT_STYLE = "gravestone1";
+    public static final String KATANA_STYLE = "katanastone";
 
     private static class SlotMeta {
         final int inventoryID;
@@ -71,6 +73,7 @@ public class GraveMob extends Mob {
     private String deathTimeText = "";
     private String gravestoneStyle = DEFAULT_STYLE;
     private boolean allowOthersToLoot = false;
+    private InventoryItem displayHelmet = null;
     private int syncedItemCount = 0;
     private int deathMarkerX = 0;
     private int deathMarkerY = 0;
@@ -147,6 +150,14 @@ public class GraveMob extends Mob {
         this.deathMarkerX = x;
         this.deathMarkerY = y;
         this.hasDeathMarkerPos = true;
+    }
+
+    public void setDisplayHelmet(InventoryItem helmet) {
+        if (helmet != null && !KATANA_STYLE.equals(this.gravestoneStyle)) {
+            this.displayHelmet = helmet.copy();
+        } else {
+            this.displayHelmet = null;
+        }
     }
 
     public long getOwnerAuth() {
@@ -519,11 +530,75 @@ public class GraveMob extends Mob {
         GameLight light = level.getLightLevel(getTileX(), getTileY());
         GameTile tile = level.getTile(getTileX(), getTileY());
         boolean onLiquid = tile != null && tile.isLiquid;
+        boolean isKatana = KATANA_STYLE.equals(gravestoneStyle);
 
         int drawX = camera.getDrawX(x) - 16;
         int drawY = camera.getDrawY(y) - 22;
 
-        // Rotation 0 stands flush at the bottom of the tile right over its ground shadow
+        // Katana-in-Stone style (64px wide native sprite, never draws helmet)
+        if (isKatana) {
+            int spriteW = Math.min(64, texture.getWidth());
+            int spriteH = texture.getHeight();
+            int katanaDrawX = camera.getDrawX(x) - (spriteW / 2);
+            int katanaDrawY = camera.getDrawY(y) - spriteH + 14;
+
+            if (onLiquid) {
+                int liquidBob = tile.getLiquidBobbing(level, getTileX(), getTileY());
+                long localTime = level.getWorldEntity() != null ? level.getWorldEntity().getLocalTime() : System.currentTimeMillis();
+                int floatSway = (int) Math.round(Math.sin(localTime * 0.003 + getUniqueID()) * 1.5);
+                String tileID = tile.getStringID();
+                boolean isLava = tileID != null && tileID.toLowerCase().contains("lava");
+
+                if (!isLava && isOpenSeaOnSurface(level, getTileX(), getTileY()) && MobRegistry.Textures.woodBoat != null) {
+                    int boatDrawX = camera.getDrawX(x) - 32;
+                    int boatDrawY = camera.getDrawY(y) - 36 + liquidBob + floatSway;
+                    DrawOptions boatOptions = MobRegistry.Textures.woodBoat.initDraw()
+                            .sprite(0, 2, 64)
+                            .light(light)
+                            .pos(boatDrawX, boatDrawY);
+                    DrawOptions katanaOptions = texture.initDraw()
+                            .sprite(0, 0, spriteW, spriteH)
+                            .light(light)
+                            .pos(katanaDrawX, katanaDrawY - 4 + liquidBob + floatSway);
+                    list.add(new MobDrawable() {
+                        @Override
+                        public void draw(TickManager tm) {
+                            boatOptions.draw();
+                            katanaOptions.draw();
+                        }
+                    });
+                    return;
+                }
+
+                int sinkPixels = 6;
+                int visibleH = Math.max(16, spriteH - sinkPixels);
+                DrawOptions floatingKatana = texture.initDraw()
+                        .section(0, spriteW, 0, visibleH)
+                        .light(light)
+                        .pos(katanaDrawX, katanaDrawY + sinkPixels + liquidBob + floatSway);
+                list.add(new MobDrawable() {
+                    @Override
+                    public void draw(TickManager tm) {
+                        floatingKatana.draw();
+                    }
+                });
+                return;
+            }
+
+            DrawOptions katanaOptions = texture.initDraw()
+                    .sprite(0, 0, spriteW, spriteH)
+                    .light(light)
+                    .pos(katanaDrawX, katanaDrawY);
+            list.add(new MobDrawable() {
+                @Override
+                public void draw(TickManager tm) {
+                    katanaOptions.draw();
+                }
+            });
+            return;
+        }
+
+        // Standard 4 native gravestone styles (with optional perched helmet)
         int rotation = 0;
         int texHeight = texture.getHeight();
         int bodyHeight = Math.max(32, texHeight - 32);
@@ -549,12 +624,16 @@ public class GraveMob extends Mob {
                         .sprite(rotation, 0, 32, bodyHeight)
                         .light(light)
                         .pos(drawX, graveInBoatY);
+                DrawOptions helmetOptions = buildHelmetDrawOptions(drawX, graveInBoatY, light);
 
                 list.add(new MobDrawable() {
                     @Override
                     public void draw(TickManager tm) {
                         boatOptions.draw();
                         graveOptions.draw();
+                        if (helmetOptions != null) {
+                            helmetOptions.draw();
+                        }
                     }
                 });
                 return;
@@ -569,11 +648,15 @@ public class GraveMob extends Mob {
                     .section(rotation * 32, (rotation + 1) * 32, 0, visibleBodyHeight)
                     .light(light)
                     .pos(drawX, bodyDrawY);
+            DrawOptions helmetOptions = buildHelmetDrawOptions(drawX, bodyDrawY, light);
 
             list.add(new MobDrawable() {
                 @Override
                 public void draw(TickManager tm) {
                     floatingOptions.draw();
+                    if (helmetOptions != null) {
+                        helmetOptions.draw();
+                    }
                 }
             });
             return;
@@ -594,13 +677,31 @@ public class GraveMob extends Mob {
                 .sprite(rotation, 0, 32, bodyHeight)
                 .light(light)
                 .pos(drawX, bodyDrawY);
+        DrawOptions helmetOptions = buildHelmetDrawOptions(drawX, bodyDrawY, light);
 
         list.add(new MobDrawable() {
             @Override
             public void draw(TickManager tm) {
                 bodyOptions.draw();
+                if (helmetOptions != null) {
+                    helmetOptions.draw();
+                }
             }
         });
+    }
+
+    private DrawOptions buildHelmetDrawOptions(int graveDrawX, int graveBodyDrawY, GameLight light) {
+        if (displayHelmet == null || displayHelmet.item == null || KATANA_STYLE.equals(gravestoneStyle)) {
+            return null;
+        }
+        GameSprite sprite = displayHelmet.item.getItemSprite(displayHelmet, null);
+        if (sprite == null) {
+            return null;
+        }
+        return sprite.initDraw()
+                .size(22, 22)
+                .light(light)
+                .pos(graveDrawX + 5, graveBodyDrawY + 4);
     }
 
     // --- Hover Tooltip ---
@@ -655,6 +756,10 @@ public class GraveMob extends Mob {
         writer.putNextString(deathTimeText != null ? deathTimeText : "");
         writer.putNextString(gravestoneStyle != null ? gravestoneStyle : DEFAULT_STYLE);
         writer.putNextBoolean(allowOthersToLoot);
+        writer.putNextBoolean(displayHelmet != null);
+        if (displayHelmet != null) {
+            InventoryItem.addPacketContent(displayHelmet, writer);
+        }
         writer.putNextInt(countNonEmptyItems());
     }
 
@@ -667,6 +772,8 @@ public class GraveMob extends Mob {
         this.deathTimeText = reader.getNextString();
         this.gravestoneStyle = reader.getNextString();
         this.allowOthersToLoot = reader.getNextBoolean();
+        boolean hasHelmet = reader.getNextBoolean();
+        this.displayHelmet = hasHelmet ? InventoryItem.fromContentPacket(reader) : null;
         this.syncedItemCount = reader.getNextInt();
     }
 
@@ -683,6 +790,9 @@ public class GraveMob extends Mob {
         save.addSafeString("deathTimeText", deathTimeText != null ? deathTimeText : "");
         save.addSafeString("gravestoneStyle", gravestoneStyle != null ? gravestoneStyle : DEFAULT_STYLE);
         save.addBoolean("allowOthersToLoot", allowOthersToLoot);
+        if (displayHelmet != null) {
+            save.addSaveData(displayHelmet.getSaveData("displayHelmet"));
+        }
         save.addBoolean("hasDeathMarkerPos", hasDeathMarkerPos);
         save.addInt("deathMarkerX", deathMarkerX);
         save.addInt("deathMarkerY", deathMarkerY);
@@ -728,6 +838,10 @@ public class GraveMob extends Mob {
             }
         }
 
+        LoadData helmetSave = save.getFirstLoadDataByName("displayHelmet");
+        InventoryItem loadedHelmet = helmetSave != null ? InventoryItem.fromLoadData(helmetSave) : null;
+
         configure(loadedAuth, loadedName, loadedMsg, loadedTime, loadedStyle, loadedAllowOthers, loadedItems);
+        setDisplayHelmet(loadedHelmet);
     }
 }

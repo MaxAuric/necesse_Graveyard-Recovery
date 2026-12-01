@@ -26,7 +26,8 @@ public class ClientSyncPreferencesPatch {
         }
         client.network.sendPacket(new PacketSyncGravePreferences(
                 GraveyardRecoveryMod.SETTINGS.gravestoneStyle,
-                GraveyardRecoveryMod.SETTINGS.allowOthersToLoot
+                GraveyardRecoveryMod.SETTINGS.allowOthersToLoot,
+                GraveyardRecoveryMod.SETTINGS.showHelmetOnGrave
         ));
     }
 }

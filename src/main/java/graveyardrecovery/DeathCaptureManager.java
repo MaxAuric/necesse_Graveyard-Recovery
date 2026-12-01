@@ -3,6 +3,7 @@ package graveyardrecovery;
 import necesse.engine.localization.message.GameMessage;
 import necesse.entity.Entity;
 import necesse.entity.pickup.ItemPickupEntity;
+import necesse.inventory.InventoryItem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,7 @@ public class DeathCaptureManager {
         public final String deathTimeText;
         public final String gravestoneStyle;
         public final boolean allowOthersToLoot;
+        public final InventoryItem displayHelmet;
         public final List<CapturedDrop> drops = new ArrayList<>();
 
         public CaptureSession(
@@ -38,7 +40,8 @@ public class DeathCaptureManager {
                 GameMessage deathMessage,
                 String deathTimeText,
                 String gravestoneStyle,
-                boolean allowOthersToLoot
+                boolean allowOthersToLoot,
+                InventoryItem displayHelmet
         ) {
             this.ownerAuth = ownerAuth;
             this.ownerName = ownerName;
@@ -46,6 +49,7 @@ public class DeathCaptureManager {
             this.deathTimeText = deathTimeText;
             this.gravestoneStyle = gravestoneStyle;
             this.allowOthersToLoot = allowOthersToLoot;
+            this.displayHelmet = displayHelmet;
         }
     }
 
@@ -57,9 +61,10 @@ public class DeathCaptureManager {
             GameMessage deathMessage,
             String deathTimeText,
             String gravestoneStyle,
-            boolean allowOthersToLoot
+            boolean allowOthersToLoot,
+            InventoryItem displayHelmet
     ) {
-        ACTIVE_SESSION.set(new CaptureSession(ownerAuth, ownerName, deathMessage, deathTimeText, gravestoneStyle, allowOthersToLoot));
+        ACTIVE_SESSION.set(new CaptureSession(ownerAuth, ownerName, deathMessage, deathTimeText, gravestoneStyle, allowOthersToLoot, displayHelmet));
     }
 
     public static CaptureSession endCapture() {

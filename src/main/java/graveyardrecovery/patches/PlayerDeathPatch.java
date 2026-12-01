@@ -12,6 +12,8 @@ import necesse.engine.world.WorldEntity;
 import necesse.entity.mobs.Attacker;
 import necesse.entity.mobs.DeathMessageTable;
 import necesse.entity.mobs.PlayerMob;
+import necesse.inventory.InventoryItem;
+import necesse.inventory.InventorySlot;
 import necesse.level.maps.Level;
 import net.bytebuddy.asm.Advice;
 
@@ -31,6 +33,10 @@ public class PlayerDeathPatch {
             @Advice.This PlayerMob player,
             @Advice.Argument(0) Attacker attacker
     ) {
+        beginPlayerDeathCapture(player, attacker);
+    }
+
+    public static void beginPlayerDeathCapture(PlayerMob player, Attacker attacker) {
         if (player == null || !player.isServer()) {
             return;
         }
@@ -42,7 +48,6 @@ public class PlayerDeathPatch {
         }
 
         GameDeathPenalty penalty = level.getServer().world.settings.deathPenalty;
-        // NONE drops nothing; HARDCORE is permadeath (no grave spawned)
         if (penalty == GameDeathPenalty.NONE || penalty == GameDeathPenalty.HARDCORE) {
             return;
         }
@@ -56,18 +61,50 @@ public class PlayerDeathPatch {
         }
 
         PlayerGravePreferences.Pref pref = PlayerGravePreferences.get(client.authentication);
+        InventoryItem displayHelmet = null;
+        if (pref.showHelmetOnGrave && !GraveMob.KATANA_STYLE.equals(pref.gravestoneStyle)) {
+            displayHelmet = extractEquippedHelmet(player);
+        }
+
         DeathCaptureManager.beginCapture(
                 client.authentication,
                 client.getName(),
                 deathMessage,
                 timeText,
                 pref.gravestoneStyle,
-                pref.allowOthersToLoot
+                pref.allowOthersToLoot,
+                displayHelmet
         );
+    }
+
+    public static InventoryItem extractEquippedHelmet(PlayerMob player) {
+        if (player == null || player.getInv() == null || player.getInv().equipment == null) {
+            return null;
+        }
+        // Prefer cosmetic head slot (index 0), fallback to armor head slot (index 0)
+        InventorySlot cosmeticHead = player.getInv().equipment.getSelectedCosmeticSlot(0);
+        if (cosmeticHead != null && !cosmeticHead.isSlotClear()) {
+            InventoryItem item = cosmeticHead.getItem();
+            if (item != null) {
+                return item.copy();
+            }
+        }
+        InventorySlot armorHead = player.getInv().equipment.getSelectedArmorSlot(0);
+        if (armorHead != null && !armorHead.isSlotClear()) {
+            InventoryItem item = armorHead.getItem();
+            if (item != null) {
+                return item.copy();
+            }
+        }
+        return null;
     }
 
     @Advice.OnMethodExit(onThrowable = Throwable.class)
     static void onExit(@Advice.This PlayerMob player) {
+        finishPlayerDeathCapture(player);
+    }
+
+    public static void finishPlayerDeathCapture(PlayerMob player) {
         DeathCaptureManager.CaptureSession session = DeathCaptureManager.endCapture();
         if (session == null || session.drops.isEmpty()) {
             return;
@@ -94,6 +131,7 @@ public class PlayerDeathPatch {
                     session.allowOthersToLoot,
                     entries
             );
+            grave.setDisplayHelmet(session.displayHelmet);
             grave.setDeathMarkerPos(player.getX(), player.getY());
             grave.setPos(player.x, player.y, true);
             level.entityManager.mobs.add(grave);
@@ -102,7 +140,6 @@ public class PlayerDeathPatch {
                     + " with " + entries.size() + " item stack(s) at ("
                     + (int) player.x + ", " + (int) player.y + ") on " + level.getIdentifier());
         } catch (Throwable t) {
-            // Defensive fallback: never lose player items if grave spawning fails
             System.err.println("[Graveyard Recovery] Failed to spawn grave, restoring ground drops: " + t.getMessage());
             t.printStackTrace();
             for (DeathCaptureManager.CapturedDrop drop : session.drops) {

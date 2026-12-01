@@ -26,7 +26,8 @@ public class GraveyardRecoveryMod {
             "gravestone1",
             "gravestone2",
             "cryptgravestone1",
-            "cryptgravestone2"
+            "cryptgravestone2",
+            "katanastone"
     };
 
     public static GraveyardSettings SETTINGS;

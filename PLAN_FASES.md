@@ -47,12 +47,13 @@ Checklist vivo de desarrollo por fases. Al completar cada fase se compila, se pr
 - [x] Menú in-game (`/grave`, accesible para todos los jugadores sin trucos) para elegir entre los **4 diseños nativos de lápida** (`gravestone1`, `gravestone2`, `cryptgravestone1`, `cryptgravestone2`) con vista previa en vivo.
 - [x] Opción configurable de permisos en multijugador (solo dueño vs. acceso libre) con validación en servidor al interactuar.
 - [x] Implementar **Opción 3** (tumba sobre barquito nativo `woodBoat` al morir en alta mar en el mundo base).
-- [ ] **Prueba in-game y multijugador:** Probar `/grave`, los 4 diseños, el barquito en alta mar y permisos con dos jugadores (`runServer` + `runClient` o host multijugador).
+- [x] **Prueba in-game y multijugador:** Probar `/grave`, los 4 diseños, el barquito en alta mar y permisos con dos jugadores (`runServer` + `runClient` o host multijugador).
 
 ---
 
-## Fase 6 — Mejoras, Customización Avanzada y Lanzamiento *(En papel — NO programar aún)*
-- [ ] **Casco del jugador sobre la tumba:** Dibujar el sprite del casco equipado por el jugador al morir posado sobre la lápida.
-- [ ] **Más opciones de customización:** Ampliar opciones del menú `/grave` (por ejemplo, color del brillo, opciones visuales y de comportamiento).
-- [ ] **Mejoras y pulido general** sobre todo lo implementado en Fases 1–5.
+## Fase 6 — Mejoras, Customización Avanzada y Lanzamiento
+- [x] **Diseño Katana en Piedra (`objects/katanastone`):** Añadido como 5.ª opción de diseño en `/grave` (sin casco superpuesto).
+- [x] **Casco del jugador sobre la tumba + checkbox en `/grave`:** Dibuja el casco equipado (cosmético o armadura) del jugador al morir posado sobre las 4 lápidas estándar, con opción activable/desactivable y vista previa en vivo.
+- [x] Limpiar tarea temporal `runDevClient2` de `build.gradle`.
+- [ ] **Prueba in-game Fase 6:** Probar el diseño **Katana en Piedra** y el **casco sobre la tumba** (activado y desactivado en `/grave`).
 - [ ] **Empaquetado y publicación:** Preparar `.jar` final (`v1.0`), crear tag/release en GitHub y subir a la **Steam Workshop**.
