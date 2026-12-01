@@ -29,6 +29,7 @@ public class DeathCaptureManager {
         public final GameMessage deathMessage;
         public final String deathTimeText;
         public final String gravestoneStyle;
+        public final boolean allowOthersToLoot;
         public final List<CapturedDrop> drops = new ArrayList<>();
 
         public CaptureSession(
@@ -36,13 +37,15 @@ public class DeathCaptureManager {
                 String ownerName,
                 GameMessage deathMessage,
                 String deathTimeText,
-                String gravestoneStyle
+                String gravestoneStyle,
+                boolean allowOthersToLoot
         ) {
             this.ownerAuth = ownerAuth;
             this.ownerName = ownerName;
             this.deathMessage = deathMessage;
             this.deathTimeText = deathTimeText;
             this.gravestoneStyle = gravestoneStyle;
+            this.allowOthersToLoot = allowOthersToLoot;
         }
     }
 
@@ -53,9 +56,10 @@ public class DeathCaptureManager {
             String ownerName,
             GameMessage deathMessage,
             String deathTimeText,
-            String gravestoneStyle
+            String gravestoneStyle,
+            boolean allowOthersToLoot
     ) {
-        ACTIVE_SESSION.set(new CaptureSession(ownerAuth, ownerName, deathMessage, deathTimeText, gravestoneStyle));
+        ACTIVE_SESSION.set(new CaptureSession(ownerAuth, ownerName, deathMessage, deathTimeText, gravestoneStyle, allowOthersToLoot));
     }
 
     public static CaptureSession endCapture() {

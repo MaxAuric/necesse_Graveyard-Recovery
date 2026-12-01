@@ -38,13 +38,21 @@ Checklist vivo de desarrollo por fases. Al completar cada fase se compila, se pr
 - [x] Manejar múltiples muertes seguidas sin borrar marcadores de otras tumbas activas.
 - [x] Limpiar la **`X` nativa** si la tumba estaba en una incursión que se cerró (`IncursionDeleteLevelPatch`).
 - [x] Implementar **Opción 1** para agua y lava (tumba flotando con balanceo suave, ligera inmersión sin base de tierra y brillo adaptado a agua/lava).
-- [ ] **Prueba in-game:** Verificar desaparición de `X`, muertes múltiples, muerte en agua/lava y cierre de incursión.
+- [x] **Prueba in-game:** Verificar desaparición de `X`, muertes múltiples, muerte en agua/lava y cierre de incursión.
 
 ---
 
-## Fase 5 — Configuración (Diseños nativos + Permisos multijugador) y Pulido final
-- [ ] Menú/configuración del jugador para elegir el diseño visual de tumba entre las lápidas nativas del juego.
-- [ ] Opción configurable de permisos en multijugador (solo dueño vs. acceso libre).
-- [ ] Pruebas de multijugador (`runServer` + `runClient`).
-- [ ] *(Por confirmar)* Evaluar activar **Opción 3** (tumba sobre bote al morir en mar).
-- [ ] Preparar `.jar` final (`1.0`) y guía de subida a Steam Workshop.
+## Fase 5 — Configuración (`/grave`), Diseños nativos, Permisos multijugador y Barquito en alta mar
+- [x] Persistencia de preferencias (`GraveyardSettings` + sincronización cliente → servidor `PacketSyncGravePreferences`).
+- [x] Menú in-game (`/grave`, accesible para todos los jugadores sin trucos) para elegir entre los **4 diseños nativos de lápida** (`gravestone1`, `gravestone2`, `cryptgravestone1`, `cryptgravestone2`) con vista previa en vivo.
+- [x] Opción configurable de permisos en multijugador (solo dueño vs. acceso libre) con validación en servidor al interactuar.
+- [x] Implementar **Opción 3** (tumba sobre barquito nativo `woodBoat` al morir en alta mar en el mundo base).
+- [ ] **Prueba in-game y multijugador:** Probar `/grave`, los 4 diseños, el barquito en alta mar y permisos con dos jugadores (`runServer` + `runClient` o host multijugador).
+
+---
+
+## Fase 6 — Mejoras, Customización Avanzada y Lanzamiento *(En papel — NO programar aún)*
+- [ ] **Casco del jugador sobre la tumba:** Dibujar el sprite del casco equipado por el jugador al morir posado sobre la lápida.
+- [ ] **Más opciones de customización:** Ampliar opciones del menú `/grave` (por ejemplo, color del brillo, opciones visuales y de comportamiento).
+- [ ] **Mejoras y pulido general** sobre todo lo implementado en Fases 1–5.
+- [ ] **Empaquetado y publicación:** Preparar `.jar` final (`v1.0`), crear tag/release en GitHub y subir a la **Steam Workshop**.

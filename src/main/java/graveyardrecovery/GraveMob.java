@@ -11,6 +11,7 @@ import necesse.engine.network.PacketWriter;
 import necesse.engine.network.packet.PacketOpenContainer;
 import necesse.engine.network.server.ServerClient;
 import necesse.engine.registries.ContainerRegistry;
+import necesse.engine.registries.MobRegistry;
 import necesse.engine.save.LoadData;
 import necesse.engine.save.SaveData;
 import necesse.engine.sound.SoundEffect;
@@ -69,6 +70,7 @@ public class GraveMob extends Mob {
     private GameMessage deathMessage = new StaticMessage("");
     private String deathTimeText = "";
     private String gravestoneStyle = DEFAULT_STYLE;
+    private boolean allowOthersToLoot = false;
     private int syncedItemCount = 0;
     private int deathMarkerX = 0;
     private int deathMarkerY = 0;
@@ -110,13 +112,15 @@ public class GraveMob extends Mob {
             GameMessage deathMessage,
             String deathTimeText,
             String gravestoneStyle,
+            boolean allowOthersToLoot,
             List<GraveItemEntry> items
     ) {
         this.ownerAuth = ownerAuth;
         this.ownerName = ownerName != null ? ownerName : "";
         this.deathMessage = deathMessage != null ? deathMessage : new StaticMessage("");
         this.deathTimeText = deathTimeText != null ? deathTimeText : "";
-        this.gravestoneStyle = (gravestoneStyle != null && !gravestoneStyle.isEmpty()) ? gravestoneStyle : DEFAULT_STYLE;
+        this.gravestoneStyle = GraveyardSettings.sanitizeStyle(gravestoneStyle);
+        this.allowOthersToLoot = allowOthersToLoot;
 
         int itemCount = items != null ? items.size() : 0;
         int invSize = Math.max(10, ((itemCount + 9) / 10) * 10);
@@ -163,6 +167,10 @@ public class GraveMob extends Mob {
 
     public String getGravestoneStyle() {
         return gravestoneStyle;
+    }
+
+    public boolean isAllowOthersToLoot() {
+        return allowOthersToLoot;
     }
 
     public Inventory getGraveInventory() {
@@ -221,6 +229,13 @@ public class GraveMob extends Mob {
         }
         ServerClient client = player.getServerClient();
         if (client == null) {
+            return;
+        }
+
+        // Enforce multiplayer looting permission
+        if (ownerAuth != -1L && client.authentication != ownerAuth && !allowOthersToLoot) {
+            String ownerLabel = (ownerName != null && !ownerName.isEmpty()) ? ownerName : "otro jugador";
+            client.sendChatMessage("No tienes permiso para abrir la tumba de " + ownerLabel + ".");
             return;
         }
 
@@ -514,10 +529,38 @@ public class GraveMob extends Mob {
         int bodyHeight = Math.max(32, texHeight - 32);
 
         if (onLiquid) {
-            // Option 1: Floating gravestone on water/lava (no dry dirt mound, gentle bobbing + slight submersion)
             int liquidBob = tile.getLiquidBobbing(level, getTileX(), getTileY());
             long localTime = level.getWorldEntity() != null ? level.getWorldEntity().getLocalTime() : System.currentTimeMillis();
             int floatSway = (int) Math.round(Math.sin(localTime * 0.003 + getUniqueID()) * 1.5);
+            String tileID = tile.getStringID();
+            boolean isLava = tileID != null && tileID.toLowerCase().contains("lava");
+
+            // Option 3: Viking funeral boat when dying in open sea on the base surface world
+            if (!isLava && isOpenSeaOnSurface(level, getTileX(), getTileY()) && MobRegistry.Textures.woodBoat != null) {
+                int boatDrawX = camera.getDrawX(x) - 32;
+                int boatDrawY = camera.getDrawY(y) - 36 + liquidBob + floatSway;
+                int graveInBoatY = drawY - (bodyHeight - 32) - 4 + liquidBob + floatSway;
+
+                DrawOptions boatOptions = MobRegistry.Textures.woodBoat.initDraw()
+                        .sprite(0, 2, 64)
+                        .light(light)
+                        .pos(boatDrawX, boatDrawY);
+                DrawOptions graveOptions = texture.initDraw()
+                        .sprite(rotation, 0, 32, bodyHeight)
+                        .light(light)
+                        .pos(drawX, graveInBoatY);
+
+                list.add(new MobDrawable() {
+                    @Override
+                    public void draw(TickManager tm) {
+                        boatOptions.draw();
+                        graveOptions.draw();
+                    }
+                });
+                return;
+            }
+
+            // Option 1: Floating gravestone on water/lava (no dry dirt mound, gentle bobbing + slight submersion)
             int sinkPixels = 6;
             int visibleBodyHeight = Math.max(16, bodyHeight - sinkPixels);
             int bodyDrawY = drawY - (bodyHeight - 32) + sinkPixels + liquidBob + floatSway;
@@ -575,6 +618,29 @@ public class GraveMob extends Mob {
             tooltips.add(deathTimeText);
         }
         tooltips.add("Objetos guardados: " + getItemCount());
+        tooltips.add(allowOthersToLoot ? "Acceso: Libre" : "Acceso: Solo dueno");
+    }
+
+    private static boolean isOpenSeaOnSurface(Level level, int tileX, int tileY) {
+        if (level == null || level.isCave || level.isIncursionLevel) {
+            return false;
+        }
+        int radius = 4;
+        int[][] offsets = new int[][] {
+                {radius, 0}, {-radius, 0}, {0, radius}, {0, -radius},
+                {radius, radius}, {-radius, -radius}, {radius, -radius}, {-radius, radius}
+        };
+        for (int[] off : offsets) {
+            GameTile neighbor = level.getTile(tileX + off[0], tileY + off[1]);
+            if (neighbor == null || !neighbor.isLiquid) {
+                return false;
+            }
+            String id = neighbor.getStringID();
+            if (id != null && id.toLowerCase().contains("lava")) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // --- Network Sync (Server -> Client) ---
@@ -588,6 +654,7 @@ public class GraveMob extends Mob {
         msg.writePacket(writer);
         writer.putNextString(deathTimeText != null ? deathTimeText : "");
         writer.putNextString(gravestoneStyle != null ? gravestoneStyle : DEFAULT_STYLE);
+        writer.putNextBoolean(allowOthersToLoot);
         writer.putNextInt(countNonEmptyItems());
     }
 
@@ -599,6 +666,7 @@ public class GraveMob extends Mob {
         this.deathMessage = GameMessage.fromPacket(reader);
         this.deathTimeText = reader.getNextString();
         this.gravestoneStyle = reader.getNextString();
+        this.allowOthersToLoot = reader.getNextBoolean();
         this.syncedItemCount = reader.getNextInt();
     }
 
@@ -614,6 +682,7 @@ public class GraveMob extends Mob {
         }
         save.addSafeString("deathTimeText", deathTimeText != null ? deathTimeText : "");
         save.addSafeString("gravestoneStyle", gravestoneStyle != null ? gravestoneStyle : DEFAULT_STYLE);
+        save.addBoolean("allowOthersToLoot", allowOthersToLoot);
         save.addBoolean("hasDeathMarkerPos", hasDeathMarkerPos);
         save.addInt("deathMarkerX", deathMarkerX);
         save.addInt("deathMarkerY", deathMarkerY);
@@ -643,6 +712,7 @@ public class GraveMob extends Mob {
         GameMessage loadedMsg = GameMessage.loadSave(save, "deathMessage", false);
         String loadedTime = save.getSafeString("deathTimeText", "", false);
         String loadedStyle = save.getSafeString("gravestoneStyle", DEFAULT_STYLE, false);
+        boolean loadedAllowOthers = save.getBoolean("allowOthersToLoot", false, false);
         this.hasDeathMarkerPos = save.getBoolean("hasDeathMarkerPos", false, false);
         this.deathMarkerX = save.getInt("deathMarkerX", getX(), false);
         this.deathMarkerY = save.getInt("deathMarkerY", getY(), false);
@@ -658,6 +728,6 @@ public class GraveMob extends Mob {
             }
         }
 
-        configure(loadedAuth, loadedName, loadedMsg, loadedTime, loadedStyle, loadedItems);
+        configure(loadedAuth, loadedName, loadedMsg, loadedTime, loadedStyle, loadedAllowOthers, loadedItems);
     }
 }

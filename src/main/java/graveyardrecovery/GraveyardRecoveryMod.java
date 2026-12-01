@@ -1,9 +1,14 @@
 package graveyardrecovery;
 
+import graveyardrecovery.commands.GraveSettingsCommand;
 import graveyardrecovery.container.GraveContainer;
 import graveyardrecovery.container.GraveContainerForm;
 import graveyardrecovery.container.GraveInventorySyncEvent;
+import graveyardrecovery.container.GraveSettingsContainer;
+import graveyardrecovery.container.GraveSettingsContainerForm;
 import graveyardrecovery.packets.PacketClearGraveDeathMarker;
+import graveyardrecovery.packets.PacketSyncGravePreferences;
+import necesse.engine.commands.CommandsManager;
 import necesse.engine.modLoader.annotations.ModEntry;
 import necesse.engine.registries.ContainerRegistry;
 import necesse.engine.registries.MobRegistry;
@@ -24,9 +29,16 @@ public class GraveyardRecoveryMod {
             "cryptgravestone2"
     };
 
+    public static GraveyardSettings SETTINGS;
     public static int GRAVE_CONTAINER;
+    public static int GRAVE_SETTINGS_CONTAINER;
 
     private static final Map<String, GameTexture> GRAVESTONE_TEXTURES = new HashMap<>();
+
+    public GraveyardSettings initSettings() {
+        SETTINGS = new GraveyardSettings();
+        return SETTINGS;
+    }
 
     public void init() {
         System.out.println("[Graveyard Recovery] Mod initialized for Necesse 1.4.0!");
@@ -36,8 +48,15 @@ public class GraveyardRecoveryMod {
                 (client, uniqueSeed, mob, content) -> new GraveContainerForm(client, new GraveContainer(client.getClient(), uniqueSeed, (GraveMob) mob, content)),
                 (client, uniqueSeed, mob, content, serverObject) -> new GraveContainer(client, uniqueSeed, (GraveMob) mob, content)
         );
+        GRAVE_SETTINGS_CONTAINER = ContainerRegistry.registerContainer(
+                (client, uniqueSeed, content) -> new GraveSettingsContainerForm(client, new GraveSettingsContainer(client.getClient(), uniqueSeed)),
+                (client, uniqueSeed, content, serverObject) -> new GraveSettingsContainer(client, uniqueSeed)
+        );
+
         ContainerEventRegistry.registerUpdate(GraveInventorySyncEvent.class);
         PacketRegistry.registerPacket(PacketClearGraveDeathMarker.class);
+        PacketRegistry.registerPacket(PacketSyncGravePreferences.class);
+        CommandsManager.registerServerCommand(new GraveSettingsCommand());
     }
 
     public void initResources() {

@@ -3,6 +3,7 @@ package graveyardrecovery.patches;
 import graveyardrecovery.DeathCaptureManager;
 import graveyardrecovery.GraveItemEntry;
 import graveyardrecovery.GraveMob;
+import graveyardrecovery.PlayerGravePreferences;
 import necesse.engine.GameDeathPenalty;
 import necesse.engine.localization.message.GameMessage;
 import necesse.engine.modLoader.annotations.ModMethodPatch;
@@ -54,12 +55,14 @@ public class PlayerDeathPatch {
             timeText = "Dia " + worldEntity.getDay() + " - " + worldEntity.getDayTimeReadable();
         }
 
+        PlayerGravePreferences.Pref pref = PlayerGravePreferences.get(client.authentication);
         DeathCaptureManager.beginCapture(
                 client.authentication,
                 client.getName(),
                 deathMessage,
                 timeText,
-                GraveMob.DEFAULT_STYLE
+                pref.gravestoneStyle,
+                pref.allowOthersToLoot
         );
     }
 
@@ -88,6 +91,7 @@ public class PlayerDeathPatch {
                     session.deathMessage,
                     session.deathTimeText,
                     session.gravestoneStyle,
+                    session.allowOthersToLoot,
                     entries
             );
             grave.setDeathMarkerPos(player.getX(), player.getY());

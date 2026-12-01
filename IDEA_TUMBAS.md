@@ -34,11 +34,14 @@
 - **Personalización y Multijugador:** Menú de ajustes con selector de diseño nativo de tumba + permisos multijugador (dueño exclusivo o acceso libre).
 - **Mapa/Minimapa:** Reciclar la `X` de muerte nativa de Necesse y borrarla cuando se recupere la tumba o se cierre la incursión.
 - **Incursiones:** Si se cierra la incursión sin recuperar la tumba, los objetos se pierden y la `X` desaparece (fomenta el cuidado del jugador).
-- **Agua y lava (plan principal):** Implementar **Opción 1** (tumba flotando sobre el líquido simulando flotación con sprites/efectos nativos del juego).
+- **Agua y lava (implementación definitiva):**
+  - **Opción 1 (definitiva):** Tumba flotando sobre el agua/lava con balanceo suave, ligera inmersión sin base de tierra y brillo adaptado.
+  - **Opción 3 (en alta mar del mundo base):** Tumba sobre un barquito de madera nativo (`woodBoat`, estilo funeral vikingo) al morir en mar abierto en la superficie.
 
-### Ideas en papel / Por confirmar (NO programar hasta que se indique)
-- **[Por confirmar — Fase final, solo si mueres en mar] Opción 3 (Tumba sobre bote):** Dibujar la tumba sobre el sprite de un bote nativo (sprite sobre sprite, estilo funeral vikingo), disponible únicamente al morir en mar/océano. Se dejaría para el final del desarrollo.
-- **[Por confirmar — Solo respaldo] Opción 4 (Borde sólido más cercano):** Colocar la tumba en la orilla/borde sólido más cercano del lago de agua o lava. Solo se programaría si la **Opción 1** no se puede implementar bien.
+### Ideas en papel para Fase 6 (NO programar hasta que se indique)
+- **Casco del jugador sobre la tumba:** Dibujar el sprite del casco que llevaba equipado el jugador al morir posado encima de la lápida (detalle visual icónico con sprites nativos).
+- **Más opciones de customización:** Expandir el menú `/grave` con nuevas opciones visuales y de personalización (por ejemplo, color del brillo de la tumba, más variantes o ajustes de comodidad).
+- **Mejoras generales y lanzamiento (`v1.0`):** Pulido final de todo lo implementado, preparación del `.jar` definitivo, tag/release en GitHub y publicación en Steam Workshop.
 
 ---
 
