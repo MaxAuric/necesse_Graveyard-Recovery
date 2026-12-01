@@ -4,36 +4,63 @@ import necesse.engine.gameLoop.tickManager.TickManager;
 import necesse.engine.localization.message.GameMessage;
 import necesse.engine.localization.message.StaticMessage;
 import necesse.engine.network.NetworkClient;
+import necesse.engine.network.Packet;
 import necesse.engine.network.PacketReader;
 import necesse.engine.network.PacketWriter;
+import necesse.engine.network.packet.PacketOpenContainer;
+import necesse.engine.network.server.ServerClient;
+import necesse.engine.registries.ContainerRegistry;
 import necesse.engine.save.LoadData;
 import necesse.engine.save.SaveData;
+import necesse.engine.sound.SoundEffect;
+import necesse.engine.sound.SoundManager;
 import necesse.entity.mobs.Attacker;
 import necesse.entity.mobs.Mob;
 import necesse.entity.mobs.MobDrawable;
 import necesse.entity.mobs.PlayerMob;
+import necesse.entity.mobs.ability.EmptyMobAbility;
 import necesse.entity.mobs.friendly.human.HumanMob;
+import necesse.gfx.GameResources;
 import necesse.gfx.camera.GameCamera;
 import necesse.gfx.drawOptions.DrawOptions;
 import necesse.gfx.drawables.OrderableDrawables;
 import necesse.gfx.gameTexture.GameTexture;
 import necesse.gfx.gameTooltips.ListGameTooltips;
+import necesse.inventory.Inventory;
+import necesse.inventory.InventoryItem;
+import necesse.inventory.PlayerInventory;
+import necesse.inventory.PlayerInventoryManager;
+import necesse.inventory.PlayerInventorySlot;
 import necesse.level.maps.Level;
 import necesse.level.maps.light.GameLight;
 
 import java.awt.Rectangle;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Indestructible grave entity that stores a player's dropped items on death.
- * Implemented as a non-colliding, invulnerable Mob so that tiles, stalactites,
- * chests, and boss arena effects can never overwrite or destroy it.
+ * Supports Valheim-style right-click smart recovery (auto-loot + auto-equip if everything fits,
+ * or opens a chest-like GraveContainer UI otherwise) and disappears automatically once empty.
  */
 public class GraveMob extends Mob {
 
     public static final String MOB_STRING_ID = "graveyardrecovery_grave";
     public static final String DEFAULT_STYLE = "gravestone1";
+
+    private static class SlotMeta {
+        final int inventoryID;
+        final int inventorySlot;
+        final boolean isLocked;
+
+        SlotMeta(int inventoryID, int inventorySlot, boolean isLocked) {
+            this.inventoryID = inventoryID;
+            this.inventorySlot = inventorySlot;
+            this.isLocked = isLocked;
+        }
+    }
 
     private long ownerAuth = -1L;
     private String ownerName = "";
@@ -42,7 +69,12 @@ public class GraveMob extends Mob {
     private String gravestoneStyle = DEFAULT_STYLE;
     private int syncedItemCount = 0;
 
-    private final ArrayList<GraveItemEntry> storedItems = new ArrayList<>();
+    private Inventory graveInventory = new Inventory(10);
+    private final ArrayList<SlotMeta> slotMetas = new ArrayList<>();
+    private boolean configured = false;
+    private boolean isBeingCollected = false;
+
+    public final EmptyMobAbility playCollectSoundAbility;
 
     // Required empty constructor for Necesse MobRegistry
     public GraveMob() {
@@ -56,6 +88,15 @@ public class GraveMob extends Mob {
         this.collision = new Rectangle(0, 0, 0, 0);
         this.hitBox = new Rectangle(-12, -12, 24, 24);
         this.selectBox = new Rectangle(-14, -36, 28, 42);
+
+        this.playCollectSoundAbility = registerAbility(new EmptyMobAbility() {
+            @Override
+            protected void run() {
+                if (isClient()) {
+                    SoundManager.playSound(GameResources.pop, SoundEffect.effect(GraveMob.this).volume(0.8f));
+                }
+            }
+        });
     }
 
     public void configure(
@@ -71,11 +112,26 @@ public class GraveMob extends Mob {
         this.deathMessage = deathMessage != null ? deathMessage : new StaticMessage("");
         this.deathTimeText = deathTimeText != null ? deathTimeText : "";
         this.gravestoneStyle = (gravestoneStyle != null && !gravestoneStyle.isEmpty()) ? gravestoneStyle : DEFAULT_STYLE;
-        this.storedItems.clear();
-        if (items != null) {
-            this.storedItems.addAll(items);
+
+        int itemCount = items != null ? items.size() : 0;
+        int invSize = Math.max(10, ((itemCount + 9) / 10) * 10);
+        this.graveInventory = new Inventory(invSize);
+        this.slotMetas.clear();
+        for (int i = 0; i < invSize; i++) {
+            this.slotMetas.add(null);
         }
-        this.syncedItemCount = this.storedItems.size();
+
+        if (items != null) {
+            for (int i = 0; i < items.size(); i++) {
+                GraveItemEntry entry = items.get(i);
+                if (entry != null && entry.item != null) {
+                    this.graveInventory.setItem(i, entry.item.copy());
+                    this.slotMetas.set(i, new SlotMeta(entry.inventoryID, entry.inventorySlot, entry.isLocked));
+                }
+            }
+        }
+        this.syncedItemCount = countNonEmptyItems();
+        this.configured = true;
     }
 
     public long getOwnerAuth() {
@@ -98,12 +154,221 @@ public class GraveMob extends Mob {
         return gravestoneStyle;
     }
 
-    public ArrayList<GraveItemEntry> getStoredItems() {
-        return storedItems;
+    public Inventory getGraveInventory() {
+        return graveInventory;
+    }
+
+    public Packet getContainerContentPacket() {
+        return graveInventory.getContentPacket();
+    }
+
+    public int countNonEmptyItems() {
+        int count = 0;
+        for (int i = 0; i < graveInventory.getSize(); i++) {
+            if (graveInventory.getItem(i) != null) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public boolean hasAnyItems() {
+        for (int i = 0; i < graveInventory.getSize(); i++) {
+            if (graveInventory.getItem(i) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public int getItemCount() {
-        return isServer() ? storedItems.size() : syncedItemCount;
+        return isServer() ? countNonEmptyItems() : syncedItemCount;
+    }
+
+    // --- Right-click Interaction (Valheim-style smart recovery) ---
+
+    @Override
+    public boolean canInteract(Mob mob) {
+        return mob instanceof PlayerMob && !removed();
+    }
+
+    @Override
+    public boolean inInteractRange(Mob mob) {
+        return getDistance(mob) <= 100f;
+    }
+
+    @Override
+    protected String getInteractTip(PlayerMob perspective, boolean debug) {
+        return "Recuperar tumba";
+    }
+
+    @Override
+    public void interact(PlayerMob player) {
+        super.interact(player);
+        if (!isServer() || player == null || removed() || isBeingCollected) {
+            return;
+        }
+        ServerClient client = player.getServerClient();
+        if (client == null) {
+            return;
+        }
+
+        if (!hasAnyItems()) {
+            finishAndRemove();
+            return;
+        }
+
+        if (canPlayerFitAllItems(player)) {
+            isBeingCollected = true;
+            try {
+                lootAllPossible(player);
+                if (!hasAnyItems()) {
+                    finishAndRemove();
+                } else {
+                    isBeingCollected = false;
+                    openGraveContainer(client);
+                }
+            } catch (Throwable t) {
+                isBeingCollected = false;
+                t.printStackTrace();
+            }
+        } else {
+            openGraveContainer(client);
+        }
+    }
+
+    private void openGraveContainer(ServerClient client) {
+        PacketOpenContainer packet = PacketOpenContainer.Mob(
+                GraveyardRecoveryMod.GRAVE_CONTAINER,
+                this,
+                getContainerContentPacket()
+        );
+        ContainerRegistry.openAndSendContainer(client, packet);
+    }
+
+    /**
+     * Dry-run check: returns true if every item currently inside the grave can be placed
+     * either into its exact empty original slot (auto-equip) or into the player's main inventory
+     * without overwriting any existing items.
+     */
+    private boolean canPlayerFitAllItems(PlayerMob player) {
+        PlayerInventoryManager inv = player.getInv();
+        Set<String> claimedOriginalSlots = new HashSet<>();
+        List<InventoryItem> fallbackItems = new ArrayList<>();
+
+        for (int i = 0; i < graveInventory.getSize(); i++) {
+            InventoryItem item = graveInventory.getItem(i);
+            if (item == null) {
+                continue;
+            }
+            SlotMeta meta = i < slotMetas.size() ? slotMetas.get(i) : null;
+            if (canAutoEquipToOriginalSlot(inv, meta, item, claimedOriginalSlots)) {
+                claimedOriginalSlots.add(meta.inventoryID + ":" + meta.inventorySlot);
+            } else {
+                fallbackItems.add(item.copy());
+            }
+        }
+
+        if (fallbackItems.isEmpty()) {
+            return true;
+        }
+
+        // Simulate adding all fallback items into a temporary copy of the player's main inventory
+        Inventory simMain = new Inventory(inv.main.getSize());
+        for (int s = 0; s < inv.main.getSize(); s++) {
+            InventoryItem existing = inv.main.getItem(s);
+            if (existing != null) {
+                simMain.setItem(s, existing.copy());
+            }
+        }
+
+        for (InventoryItem toAdd : fallbackItems) {
+            simMain.addItem(getLevel(), player, toAdd, "graverecovery");
+            if (toAdd.getAmount() > 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean canAutoEquipToOriginalSlot(
+            PlayerInventoryManager inv,
+            SlotMeta meta,
+            InventoryItem item,
+            Set<String> alreadyClaimed
+    ) {
+        if (meta == null || meta.inventoryID < 0 || meta.inventorySlot < 0) {
+            return false;
+        }
+        PlayerInventory targetInv = inv.getInventoryByID(meta.inventoryID);
+        if (targetInv == null || meta.inventorySlot >= targetInv.getSize()) {
+            return false;
+        }
+        if (alreadyClaimed != null && alreadyClaimed.contains(meta.inventoryID + ":" + meta.inventorySlot)) {
+            return false;
+        }
+        PlayerInventorySlot slot = new PlayerInventorySlot(meta.inventoryID, meta.inventorySlot);
+        if (!slot.isSlotClear(inv)) {
+            return false;
+        }
+        return targetInv.isItemValid(meta.inventorySlot, item);
+    }
+
+    /**
+     * Transfers as many items as possible from the grave to the player:
+     * Pass 1: Auto-equips items into their exact original slots (armor, trinkets, mount, hotbar, main)
+     *         ONLY if those slots are currently empty (never overwrites temporary gear).
+     * Pass 2: Adds remaining items to the player's normal inventory.
+     */
+    public void lootAllPossible(PlayerMob player) {
+        if (player == null) {
+            return;
+        }
+        PlayerInventoryManager inv = player.getInv();
+
+        // Pass 1: Restore into exact empty original slots (Valheim auto-equip)
+        for (int i = 0; i < graveInventory.getSize(); i++) {
+            InventoryItem item = graveInventory.getItem(i);
+            if (item == null) {
+                continue;
+            }
+            SlotMeta meta = i < slotMetas.size() ? slotMetas.get(i) : null;
+            if (canAutoEquipToOriginalSlot(inv, meta, item, null)) {
+                PlayerInventory targetInv = inv.getInventoryByID(meta.inventoryID);
+                targetInv.setItem(meta.inventorySlot, item.copy());
+                targetInv.setItemLocked(meta.inventorySlot, meta.isLocked);
+                graveInventory.clearSlot(i);
+                slotMetas.set(i, null);
+            }
+        }
+
+        // Pass 2: Add remaining items into general player inventory
+        for (int i = 0; i < graveInventory.getSize(); i++) {
+            InventoryItem item = graveInventory.getItem(i);
+            if (item == null) {
+                continue;
+            }
+            InventoryItem toAdd = item.copy();
+            inv.addItem(toAdd, true, "graverecovery", null);
+            if (toAdd.getAmount() <= 0) {
+                graveInventory.clearSlot(i);
+                slotMetas.set(i, null);
+            } else if (toAdd.getAmount() < item.getAmount()) {
+                graveInventory.setItem(i, toAdd);
+            }
+        }
+
+        this.syncedItemCount = countNonEmptyItems();
+    }
+
+    public void finishAndRemove() {
+        if (removed()) {
+            return;
+        }
+        if (isServer()) {
+            playCollectSoundAbility.runAndSend();
+        }
+        remove();
     }
 
     // --- Indestructibility & Non-interference ---
@@ -163,7 +428,6 @@ public class GraveMob extends Mob {
         super.clientTick();
         Level level = getLevel();
         if (level != null && level.lightManager != null) {
-            // Soft ghostly cyan/blue glow in the dark
             level.lightManager.refreshParticleLightFloat(x, y, 200f, 0.55f, 95);
         }
     }
@@ -171,12 +435,14 @@ public class GraveMob extends Mob {
     @Override
     public void serverTick() {
         super.serverTick();
-        // Keep stationary at exact death coordinates
         this.dx = 0f;
         this.dy = 0f;
+        if (configured && !isBeingCollected && !hasAnyItems()) {
+            finishAndRemove();
+        }
     }
 
-    // --- Rendering (reusing native GravestoneObject textures) ---
+    // --- Rendering (reusing native GravestoneObject textures cleanly) ---
 
     @Override
     protected void addDrawables(
@@ -198,14 +464,14 @@ public class GraveMob extends Mob {
 
         GameLight light = level.getLightLevel(getTileX(), getTileY());
         int drawX = camera.getDrawX(x) - 16;
-        int drawY = camera.getDrawY(y) - 16;
+        int drawY = camera.getDrawY(y) - 22;
 
-        // Rotation 2 is front-facing in Necesse's native gravestone sprite sheets
-        int rotation = 2;
+        // Rotation 0 stands flush at the bottom of the tile right over its ground shadow
+        int rotation = 0;
         int texHeight = texture.getHeight();
         int bodyHeight = Math.max(32, texHeight - 32);
 
-        // Ground base (bottom 32px row)
+        // Ground shadow/base (bottom 32px row)
         if (texHeight >= 64) {
             DrawOptions groundOptions = texture.initDraw()
                     .sprite(rotation, (texHeight / 32) - 1, 32)
@@ -214,7 +480,7 @@ public class GraveMob extends Mob {
             tileList.add(tm -> groundOptions.draw());
         }
 
-        // Gravestone body
+        // Gravestone body aligned flush with the base
         int bodyDrawY = drawY - (bodyHeight - 32);
         DrawOptions bodyOptions = texture.initDraw()
                 .sprite(rotation, 0, 32, bodyHeight)
@@ -229,7 +495,7 @@ public class GraveMob extends Mob {
         });
     }
 
-    // --- Hover Tooltip (preview of stored metadata) ---
+    // --- Hover Tooltip ---
 
     @Override
     protected void addHoverTooltips(ListGameTooltips tooltips, boolean debug) {
@@ -257,7 +523,7 @@ public class GraveMob extends Mob {
         msg.writePacket(writer);
         writer.putNextString(deathTimeText != null ? deathTimeText : "");
         writer.putNextString(gravestoneStyle != null ? gravestoneStyle : DEFAULT_STYLE);
-        writer.putNextInt(storedItems.size());
+        writer.putNextInt(countNonEmptyItems());
     }
 
     @Override
@@ -285,8 +551,16 @@ public class GraveMob extends Mob {
         save.addSafeString("gravestoneStyle", gravestoneStyle != null ? gravestoneStyle : DEFAULT_STYLE);
 
         SaveData itemsSave = new SaveData("GRAVE_ITEMS");
-        for (GraveItemEntry entry : storedItems) {
-            if (entry != null && entry.item != null) {
+        for (int i = 0; i < graveInventory.getSize(); i++) {
+            InventoryItem item = graveInventory.getItem(i);
+            if (item != null) {
+                SlotMeta meta = i < slotMetas.size() ? slotMetas.get(i) : null;
+                GraveItemEntry entry = new GraveItemEntry(
+                        item,
+                        meta != null ? meta.inventoryID : -1,
+                        meta != null ? meta.inventorySlot : -1,
+                        meta != null && meta.isLocked
+                );
                 itemsSave.addSaveData(entry.getSaveData("ENTRY"));
             }
         }
@@ -296,23 +570,23 @@ public class GraveMob extends Mob {
     @Override
     public void applyLoadData(LoadData save) {
         super.applyLoadData(save);
-        this.ownerAuth = save.getLong("ownerAuth", -1L, false);
-        this.ownerName = save.getSafeString("ownerName", "", false);
+        long loadedAuth = save.getLong("ownerAuth", -1L, false);
+        String loadedName = save.getSafeString("ownerName", "", false);
         GameMessage loadedMsg = GameMessage.loadSave(save, "deathMessage", false);
-        this.deathMessage = loadedMsg != null ? loadedMsg : new StaticMessage("");
-        this.deathTimeText = save.getSafeString("deathTimeText", "", false);
-        this.gravestoneStyle = save.getSafeString("gravestoneStyle", DEFAULT_STYLE, false);
+        String loadedTime = save.getSafeString("deathTimeText", "", false);
+        String loadedStyle = save.getSafeString("gravestoneStyle", DEFAULT_STYLE, false);
 
-        this.storedItems.clear();
+        List<GraveItemEntry> loadedItems = new ArrayList<>();
         LoadData itemsSave = save.getFirstLoadDataByName("GRAVE_ITEMS");
         if (itemsSave != null) {
             for (LoadData entrySave : itemsSave.getLoadDataByName("ENTRY")) {
                 GraveItemEntry entry = GraveItemEntry.fromLoadData(entrySave);
                 if (entry != null) {
-                    this.storedItems.add(entry);
+                    loadedItems.add(entry);
                 }
             }
         }
-        this.syncedItemCount = this.storedItems.size();
+
+        configure(loadedAuth, loadedName, loadedMsg, loadedTime, loadedStyle, loadedItems);
     }
 }

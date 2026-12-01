@@ -1,6 +1,9 @@
 package graveyardrecovery;
 
+import graveyardrecovery.container.GraveContainer;
+import graveyardrecovery.container.GraveContainerForm;
 import necesse.engine.modLoader.annotations.ModEntry;
+import necesse.engine.registries.ContainerRegistry;
 import necesse.engine.registries.MobRegistry;
 import necesse.gfx.gameTexture.GameTexture;
 
@@ -17,11 +20,18 @@ public class GraveyardRecoveryMod {
             "cryptgravestone2"
     };
 
+    public static int GRAVE_CONTAINER;
+
     private static final Map<String, GameTexture> GRAVESTONE_TEXTURES = new HashMap<>();
 
     public void init() {
         System.out.println("[Graveyard Recovery] Mod initialized for Necesse 1.4.0!");
         MobRegistry.registerMob(GraveMob.MOB_STRING_ID, GraveMob.class, false);
+
+        GRAVE_CONTAINER = ContainerRegistry.registerMobContainer(
+                (client, uniqueSeed, mob, content) -> new GraveContainerForm(client, new GraveContainer(client.getClient(), uniqueSeed, (GraveMob) mob, content)),
+                (client, uniqueSeed, mob, content, serverObject) -> new GraveContainer(client, uniqueSeed, (GraveMob) mob, content)
+        );
     }
 
     public void initResources() {

@@ -19,16 +19,16 @@ Checklist vivo de desarrollo por fases. Al completar cada fase se compila, se pr
 - [x] Interceptar el evento de muerte respetando exactamente las 5 opciones de `GameDeathPenalty` (`NONE`, `DROP_MATS`, `DROP_MAIN_INVENTORY`, `DROP_FULL_INVENTORY`, `HARDCORE`).
 - [x] Guardar ítems junto con sus ranuras originales, dueño, causa de muerte nativa (`GameMessage`) y hora de muerte del juego.
 - [x] Implementar persistencia (`addSaveData` / `applyLoadData`) para sobrevivir reinicios del mundo/servidor.
-- [ ] **Prueba in-game:** Usar `/deathpenalty` y `/die`; verificar spawn de tumba, brillo nocturno, indestructibilidad y persistencia tras guardar y salir.
+- [x] **Prueba in-game:** Usar `/deathpenalty` y `/die`; verificar spawn de tumba, brillo nocturno, indestructibilidad y persistencia tras guardar y salir.
 
 ---
 
 ## Fase 3 — Recuperación estilo Valheim + Interfaz + Tooltip
-- [ ] Implementar click derecho inteligente:
-  - [ ] Si hay espacio suficiente: transferir todo automáticamente, **auto-equipar** armadura/hotbar/trinkets en ranuras vacías (sin sobrescribir equipo temporal) y eliminar la tumba.
-  - [ ] Si no hay espacio suficiente: abrir la interfaz de inventario de la tumba (estilo cofre) y eliminar la tumba automáticamente al quedar vacía.
-- [ ] Implementar tooltip al pasar el cursor: dueño + causa de muerte nativa + hora de muerte del juego.
-- [ ] Protección anti-duplicación (ejecución atómica en servidor).
+- [x] Implementar click derecho inteligente:
+  - [x] Si hay espacio suficiente: transferir todo automáticamente, **auto-equipar** armadura/hotbar/trinkets en ranuras vacías (sin sobrescribir equipo temporal) y eliminar la tumba.
+  - [x] Si no hay espacio suficiente: abrir la interfaz de inventario de la tumba (estilo cofre) y eliminar la tumba automáticamente al quedar vacía.
+- [x] Implementar tooltip al pasar el cursor: dueño + causa de muerte nativa + hora de muerte del juego.
+- [x] Protección anti-duplicación (ejecución atómica en servidor) + ajuste visual de la base del sprite de la tumba (`rotation = 0`).
 - [ ] **Prueba in-game:** Probar recuperación con inventario vacío, inventario lleno y llevando equipo temporal puesto.
 
 ---
