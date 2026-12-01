@@ -18,13 +18,22 @@
   - Si **no hay espacio suficiente**, el click derecho **abre el inventario de la tumba** para recoger manualmente los ítems. Cuando queda vacía, la tumba desaparece sola.
 - **Visibilidad y orientación:**
   - **Brillo en la oscuridad:** La tumba emite una luz tenue (aura/brillo fantasmal) para localizarla fácilmente de noche o en cuevas profundas.
-  - **Marcador exacto en el mapa:** Registra un marcador en el mapa/minimapa en el punto exacto de la muerte (y lo elimina automáticamente al recuperar la tumba).
-- **Robustez ante el entorno:** Inmune a estalactitas, ataques de jefes, explosiones y trampas que suelen destruir tumbas en otros mods.
+  - **Marcador nativo en el mapa (`X`):** Se recicla completamente el sistema nativo de marcador de muerte de Necesse (la **`X`** en el mapa/minimapa), añadiendo la mejora de que **desaparece automáticamente** al recuperar/vaciar la tumba (o si su nivel deja de existir, como al cerrarse una incursión).
+- **Información al pasar el cursor (Tooltip):**
+  - **Nombre del dueño** de la tumba.
+  - **Causa de la muerte:** reutiliza el texto nativo de muerte generado por el juego al fallecer el jugador.
+  - **Hora de la muerte:** basada en la hora interna del mundo de Necesse.
+- **Robustez ante el entorno (indestructible mientras tenga ítems):**
+  - Funciona como un cofre protegido: **es completamente indestructible** (a pico, golpes, estalactitas, ataques de jefes, explosiones y trampas) **hasta que quede vacía**. En cuanto se vacía, desaparece automáticamente sin soltar un objeto decorativo.
+- **Multijugador configurable:**
+  - Los permisos de acceso a las tumbas (solo el dueño vs. cualquier jugador) serán una **opción configurable** del mod/servidor.
 
-### Puntos menores aún por confirmar antes de programar
-- **¿Qué pasa si se golpea/pica la tumba?** Recomendación: hacerla **indestructible a golpes/pico** (solo recuperable con click derecho) para evitar roturas accidentales durante un combate; o bien permitir romperla solo si el dueño mantiene una acción explícita.
-- **Etiqueta al pasar el cursor:** Mostrar nombre del dueño y cantidad de objetos (ej. *"Tumba de MaxAuric (24 ítems)"*).
-- **Permisos en multijugador:** ¿Cualquier jugador puede abrir cualquier tumba, o solo el dueño (con opción configurable)?
+### Decisiones cerradas
+- **Destructibilidad:** Indestructible mientras contenga objetos; desaparece automáticamente al vaciarse.
+- **Tooltip:** Nombre del dueño + causa de muerte nativa + hora de muerte del juego.
+- **Permisos multijugador:** Configurable (dueño exclusivo o acceso libre).
+- **Mapa/Minimapa:** Reciclar la `X` de muerte nativa de Necesse y borrarla cuando se recupere la tumba o se cierre la incursión.
+- **Incursiones:** Si se cierra la incursión sin recuperar la tumba, los objetos se pierden y la `X` desaparece (fomenta el cuidado del jugador).
 
 ---
 
@@ -39,18 +48,21 @@
    - En lugar de tirar `ItemPickupEntity` al suelo, el mod guarda cada `InventoryItem` junto con su **ranura/sección de origen** (armadura, cosméticos, trinkets, montura, hotbar, inventario principal) para poder restaurar todo en su sitio exacto.
 4. **Creación de la tumba:**
    - Se genera la tumba en el lugar de la muerte (o posición segura más cercana si usamos objeto de mapa; ver sección 3).
-   - Se añade el marcador en el mapa/minimapa y se activa su emisión de luz.
+   - Se guardan en la tumba los metadatos para el tooltip: **nombre del dueño**, **causa de la muerte** (texto nativo generado por el juego) y **hora de la muerte** (según el reloj interno del juego).
+   - Se reutiliza el **marcador de muerte nativo (`X`)** en el mapa/minimapa y se activa su emisión de luz.
    - Todo se guarda mediante el sistema de persistencia de Necesse para sobrevivir reinicios del juego/servidor.
 5. **Recuperación (Click derecho):**
+   - Primero se verifican los **permisos de multijugador** configurados (dueño exclusivo o acceso libre).
    - El servidor comprueba si todos los objetos de la tumba caben en el jugador (considerando ranuras de equipo vacías + ranuras libres del inventario + apilado de stacks existentes).
    - **Caso A — Cabe todo:**
      1. Auto-equipa armadura, trinkets, montura y hotbar en sus ranuras originales **solo si están vacías**.
      2. Los ítems cuya ranura original esté ocupada por equipo temporal pasan al inventario principal.
      3. Restaura el resto de objetos al inventario.
-     4. Elimina la tumba y su marcador del mapa, reproduciendo un sonido/efecto de confirmación.
+     4. Elimina la tumba y quita la **`X`** del mapa, reproduciendo un sonido/efecto de confirmación.
    - **Caso B — No cabe todo:**
-     1. Abre la interfaz de inventario de la tumba para que el jugador organice y saque ítems manualmente (también puede incluir botón de "Recoger todo lo posible").
-     2. En cuanto la tumba queda completamente vacía, se cierra la interfaz, desaparece la tumba y se elimina el marcador del mapa.
+     1. Abre la interfaz de inventario de la tumba (estilo cofre) para que el jugador organice y saque ítems manualmente (también puede incluir botón de "Recoger todo lo posible").
+     2. Mientras tenga objetos dentro, la tumba sigue siendo **indestructible**.
+     3. En cuanto la tumba queda completamente vacía, se cierra la interfaz, desaparece la tumba y se elimina la **`X`** del mapa.
 
 ### Análisis de las 5 opciones de penalización por muerte de Necesse
 
@@ -90,9 +102,11 @@
 - **Duplicación de ítems (Duping) en multijugador:**
   - Toda la lógica de transferencia y borrado de la tumba debe ejecutarse **exclusivamente en el servidor** (`level.isServer()`), marcando la tumba como "en proceso de borrado" atómicamente para que dos jugadores no puedan clonar su contenido en el mismo tick.
 - **Muerte dentro de Incursiones (Incursions) cerradas:**
-  - Si el portal de la incursión se cierra, el nivel desaparece (comportamiento nativo del juego). Evaluar si dejarlo así o mostrar un aviso en chat al morir dentro de una incursión.
+  - *Decisión:* Si el portal de la incursión se cierra antes de recuperar la tumba, **se pierden los objetos** (incentivando que el jugador sea cuidadoso) y la **marca `X` del mapa desaparece automáticamente** para no dejar marcadores huérfanos de un nivel que ya no existe.
+- **Sincronización del marcador `X` nativo con múltiples muertes:**
+  - Verificar cómo maneja Necesse `1.4.0` las marcas `X` cuando el jugador muere varias veces seguidas (si el juego solo guarda la última `X` o una lista de muertes) para que al recoger una tumba solo se borre la `X` correspondiente.
 - **Persistencia al cerrar el juego o reiniciar servidor:**
-  - La tumba, su lista de ítems con ranuras originales, el dueño y su marcador de mapa deben guardarse y recargarse correctamente en el mundo.
+  - La tumba, su lista de ítems con ranuras originales, el dueño, la causa y hora de muerte, y su marcador `X` deben guardarse y recargarse correctamente en el mundo.
 
 ---
 
@@ -110,7 +124,9 @@ Para mantener el mod ligero, compatible con Necesse `1.4.0` y sin assets externo
   - Parchear (`@ModMethodPatch`) el flujo de muerte/drop en `PlayerMob` para interceptar exactamente los objetos que el juego decide soltar según las 5 penalizaciones.
 - **Persistencia (`SaveData` / `LoadData`):**
   - Guardado y carga nativos de Necesse para entidades/objetos y sus `InventoryItem` (conservando encantamientos y `GNDData`).
-- **Marcador de mapa / minimapa:**
-  - Sistema nativo de íconos/marcadores en mapa y minimapa de Necesse.
+- **Marcador de muerte nativo (`X`) en mapa y minimapa:**
+  - Reciclar íntegramente el sistema de marca `X` que Necesse ya coloca al morir (sin crear íconos nuevos), extendiéndolo únicamente para **eliminar la `X` al vaciar/quitar la tumba** o al cerrarse una incursión.
+- **Texto nativo de causa de muerte y reloj del juego:**
+  - Reutilizar el mensaje localizado de muerte (`GameMessage`) que genera Necesse al fallecer el jugador y la hora actual del mundo (`WorldEntity`) para mostrar ambos en el tooltip de la tumba.
 - **Sonidos y partículas nativas:**
   - Sonido de piedra/recogida y partículas nativas al aparecer y al vaciar/desaparecer la tumba.
